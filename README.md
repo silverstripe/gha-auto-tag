@@ -38,3 +38,11 @@ jobs:
       - name: Auto-tag
         uses: silverstripe/gha-auto-tag@v1
 ```
+
+## Running the bats tests
+
+The auto-tag support logic in `funcs.sh` is tested with [bats](https://github.com/bats-core/bats-core) 1.7 or newer, which needs `php`.
+
+```bash
+bats tests/funcs.bats
+```
