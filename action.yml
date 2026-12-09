@@ -24,6 +24,7 @@ runs:
         GITHUB_REPOSITORY: ${{ github.repository }}
         GITHUB_EVENT_NAME: ${{ github.event_name }}
       run: |
+        source ${{ github.action_path }}/funcs.sh
         echo "GITHUB_REF is $GITHUB_REF"
         # refs/tags/0.1.23 => 0.1.23
         TAG=""
@@ -39,13 +40,7 @@ runs:
           MAJOR="${BASH_REMATCH[1]}"
           MINOR="${BASH_REMATCH[2]}"
         else
-          # Try and determine the major branch from the github ref e.g. 1.16, or refs/heads/1.16
-          MAJOR_BRANCH=""
-          if [[ $GITHUB_REF =~ ^([0-9]+)\.[0-9]+$ ]]; then
-            MAJOR_BRANCH="${BASH_REMATCH[1]}"
-          elif [[ $GITHUB_REF =~ ^refs/heads/([0-9]+)\.[0-9]+$ ]]; then
-            MAJOR_BRANCH="${BASH_REMATCH[1]}"
-          fi
+          MAJOR_BRANCH=$(major_branch "$GITHUB_REF")
           echo "MAJOR_BRANCH is $MAJOR_BRANCH"
           MAJOR_RX="[0-9]+"
           if [[ $MAJOR_BRANCH != "" ]]; then
@@ -66,19 +61,7 @@ runs:
               cat __tags.json
               exit 1
           fi
-          # Get highest semver tag from list
-          TAG=$(MAJOR_RX="$MAJOR_RX" php -r '
-              $major_rx = getenv("MAJOR_RX");
-              $json = json_decode(file_get_contents("__tags.json"), true);
-              $tags = [];
-              foreach ($json as $record) {
-                  if (preg_match("#^{$major_rx}\.[0-9]+\.[0-9]+$#", $record["name"])) {
-                      $tags[] = $record["name"];
-                  }
-              }
-              usort($tags, "version_compare");
-              echo $tags[count($tags) - 1] ?? "";
-          ')
+          TAG=$(highest_tag "$MAJOR_RX")
           if [[ $TAG == "" ]]; then
               echo "Unable to find any semver tags on repo"
               cat __tags.json
@@ -95,10 +78,7 @@ runs:
               exit 1
           fi
         fi
-        NEW_TAG="v${MAJOR}"
-        if [ "$MAJOR" == "0" ]; then
-          NEW_TAG=("v${MAJOR}.${MINOR}")
-        fi
+        NEW_TAG=$(new_tag "$MAJOR" "$MINOR")
         echo "NEW_TAG is $NEW_TAG"
         echo "new_tag=$NEW_TAG" >> "$GITHUB_OUTPUT"
 
